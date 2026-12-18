@@ -571,95 +571,7 @@
     })();
   }
 
-  // ---------------------------------------------------------------------------
-  // Campus tour behavior (native fullscreen with modal fallback)
-  // ---------------------------------------------------------------------------
-  function initCampusTourTiles(videoModalApi) {
-    var campusTourTiles = document.querySelectorAll('.campus-tour-tile');
-    if (!campusTourTiles.length) return;
-
-    function getFullscreenElement() {
-      return document.fullscreenElement || document.webkitFullscreenElement || null;
-    }
-
-    function openNativeFullscreen(element) {
-      if (!element) return false;
-
-      if (typeof element.requestFullscreen === 'function') {
-        element.requestFullscreen();
-        return true;
-      }
-
-      if (typeof element.webkitRequestFullscreen === 'function') {
-        element.webkitRequestFullscreen();
-        return true;
-      }
-
-      return false;
-    }
-
-    function exitNativeFullscreen() {
-      if (typeof document.exitFullscreen === 'function') {
-        document.exitFullscreen();
-        return true;
-      }
-
-      if (typeof document.webkitExitFullscreen === 'function') {
-        document.webkitExitFullscreen();
-        return true;
-      }
-
-      return false;
-    }
-
-    function syncFullscreenButtons() {
-      var fullscreenElement = getFullscreenElement();
-
-      campusTourTiles.forEach(function (tile) {
-        var fullscreenBtn = tile.querySelector('.campus-tour-fullscreen-btn');
-        if (!fullscreenBtn) return;
-
-        var isTileFullscreen = fullscreenElement === tile;
-        fullscreenBtn.textContent = isTileFullscreen ? 'Exit Fullscreen' : 'Fullscreen';
-        fullscreenBtn.setAttribute('aria-label', isTileFullscreen ? 'Exit campus tour fullscreen' : 'Open campus tour fullscreen');
-      });
-    }
-
-    campusTourTiles.forEach(function (tile) {
-      var frame = tile.querySelector('iframe');
-      var fullscreenBtn = tile.querySelector('.campus-tour-fullscreen-btn');
-      var src = frame ? frame.src : '';
-      var titleText = frame ? frame.title : 'Campus tour';
-
-      if (!fullscreenBtn) return;
-
-      fullscreenBtn.addEventListener('click', function (event) {
-        event.stopPropagation();
-        var fullscreenElement = getFullscreenElement();
-
-        if (fullscreenElement === tile) {
-          exitNativeFullscreen();
-          return;
-        }
-
-        if (openNativeFullscreen(tile)) return;
-
-        // Fallback for browsers/environments that block element fullscreen.
-        if (videoModalApi) {
-          videoModalApi.open({
-            src: src,
-            title: titleText,
-            stageClass: 'scan-stage',
-            youtube: false
-          });
-        }
-      });
-    });
-
-    document.addEventListener('fullscreenchange', syncFullscreenButtons);
-    document.addEventListener('webkitfullscreenchange', syncFullscreenButtons);
-    syncFullscreenButtons();
-  }
+  
 
   // ---------------------------------------------------------------------------
   // Website showcase modal (Graphic Design page)
@@ -687,9 +599,56 @@
     var websiteTouchStartY = 0;
     var websiteIndex = 0;
     var activeWebsiteItems = [];
+        // "View Live Site" slide, built here so no HTML changes are needed.
+    var websiteModalStage = websiteModalImage.parentNode;
+    var websiteModalCta = document.createElement('div');
+    websiteModalCta.className = 'website-modal-cta';
+
+    var websiteModalCtaLink = document.createElement('a');
+    websiteModalCtaLink.className = 'website-modal-cta-btn';
+    websiteModalCtaLink.target = '_blank';
+    websiteModalCtaLink.rel = 'noopener noreferrer';
+
+    websiteModalCta.appendChild(websiteModalCtaLink);
+    websiteModalStage.appendChild(websiteModalCta);
 
     // Static slideshow data keyed by trigger data-showcase-id.
     var websiteShowcases = {
+        'performance-business': [
+        {
+          type: 'image',
+          src: 'https://res.cloudinary.com/dewtyrnh4/image/upload/v1797635178/MacBook_Mockup_1_d5pefd.jpg',
+          alt: 'Performance Business Website Macbook Mockup'
+        },
+        {
+          type: 'image',
+          src: 'https://res.cloudinary.com/dewtyrnh4/image/upload/v1797635178/Smartphone_on_the_Ground_lfm85b.jpg',
+          alt: 'Performance Business Website Phone Mockup'
+        },
+        {
+          type: 'link',
+          href: 'https://performancebusinesspartners.com/',
+          label: 'View Live Site'
+        }
+      ],
+        'missoula-saws': [
+        {
+          type: 'image',
+          src: 'https://res.cloudinary.com/dewtyrnh4/image/upload/v1797637293/Laptop_mqmmlk.jpg',
+          alt: 'Missoula Saws Website Macbook Mockup'
+        },
+        {
+          type: 'image',
+          src: 'https://res.cloudinary.com/dewtyrnh4/image/upload/v1797637294/Phone_zhl8ci.jpg',
+          alt: 'Missoula Saws Website Phone Mockup'
+        },
+        {
+          type: 'link',
+          href: 'https://www.missoulasaws.com/',
+          label: 'View Live Site'
+        }
+      ],
+
       'idaho-sky': [
         {
           type: 'image',
@@ -721,13 +680,14 @@
       ]
     };
 
-    function updateWebsiteModal() {
+        function updateWebsiteModal() {
       if (!activeWebsiteItems.length) return;
 
       var item = activeWebsiteItems[websiteIndex];
       websiteModalCount.textContent = (websiteIndex + 1) + ' / ' + activeWebsiteItems.length;
 
       if (item.type === 'image') {
+        websiteModalCta.classList.remove('active');
         websiteModalVideo.classList.remove('active');
         websiteModalVideo.src = '';
         websiteModalImage.src = item.src;
@@ -736,6 +696,19 @@
         return;
       }
 
+      if (item.type === 'link') {
+        websiteModalImage.classList.remove('active');
+        websiteModalImage.src = '';
+        websiteModalImage.alt = '';
+        websiteModalVideo.classList.remove('active');
+        websiteModalVideo.src = '';
+        websiteModalCtaLink.href = item.href;
+        websiteModalCtaLink.textContent = item.label;
+        websiteModalCta.classList.add('active');
+        return;
+      }
+
+      websiteModalCta.classList.remove('active');
       websiteModalImage.classList.remove('active');
       websiteModalImage.src = '';
       websiteModalImage.alt = '';
@@ -754,12 +727,13 @@
       document.body.classList.add('lightbox-open');
     }
 
-    function closeWebsiteModal() {
+     function closeWebsiteModal() {
       websiteModal.classList.remove('open');
       websiteModal.setAttribute('aria-hidden', 'true');
       websiteModalVideo.src = '';
       websiteModalImage.classList.remove('active');
       websiteModalVideo.classList.remove('active');
+      websiteModalCta.classList.remove('active');
       activeWebsiteItems = [];
       document.body.classList.remove('lightbox-open');
     }
